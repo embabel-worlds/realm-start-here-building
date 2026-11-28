@@ -1,0 +1,187 @@
+/*
+ * The Start here page, driven headless against envelopes captured from live view runs
+ * (tests/fixtures/view-*.json, recaptured whenever a view changes). The appliance runtime is
+ * replaced by a stub that serves those envelopes; the page's own bytes are untouched.
+ *
+ * Any call with no fixture throws: a missing capture must fail, never pass as "no rows".
+ */
+import { expect, test } from "@playwright/test";
+import { readdirSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+
+const here = dirname(fileURLToPath(import.meta.url));
+const root = join(here, "..");
+const html = readFileSync(join(root, "apps", "start-here.html"), "utf8");
+
+const fixtures = {};
+for (const f of readdirSync(join(here, "fixtures")).filter((f) => f.startsWith("view-") && f.endsWith(".json"))) {
+  fixtures[`view:${f.slice(5, -5)}:{}`] = JSON.parse(readFileSync(join(here, "fixtures", f), "utf8"));
+}
+const rows = (name) => fixtures[`view:${name}:{}`].data || [];
+const envelope = (name, data) => ({ ...fixtures[`view:${name}:{}`], data });
+const FAILED = { status: "FAILED", outcome: "SOURCE_UNAVAILABLE", data: null, error: { message: "the world could not be read" }, warnings: [] };
+
+/* The realms as a fresh world has them: everything came in the box, nothing is the person's own. The
+ * scratch appliance these fixtures were captured on installed most of its realms by path, which the
+ * world counts as the owner's work; a test about "nothing built yet" must not inherit that. */
+const FRESH_REALMS = envelope("StartHereRealms", rows("StartHereRealms").map((r) => ({ ...r, userAuthored: false })));
+
+/* The doors as a world looks before anything has connected. */
+const UNCONNECTED = envelope("StartHereDoors", rows("StartHereDoors").map((d) => ({ ...d, everConnected: false, sessions: 0, firstSeenAt: null, lastSeenAt: null })));
+
+function stub(overrides = {}, delays = {}) {
+  return `window.__calls = [];
+  window.embabel = (() => {
+    const fx = Object.assign(${JSON.stringify(fixtures)}, ${JSON.stringify(overrides)});
+    const delays = ${JSON.stringify(delays)};
+    const key = (kind, id, args) => kind + ':' + id + ':' + JSON.stringify(Object.fromEntries(Object.entries(args || {}).sort()));
+    const invoke = (kind) => async (id, args) => {
+      const k = key(kind, id, args);
+      window.__calls.push(k);
+      if (delays[k]) await new Promise((r) => setTimeout(r, delays[k]));
+      const env = fx[k];
+      if (!env) throw new Error('NO FIXTURE for ' + k);
+      return env;
+    };
+    const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+    return { views: { invoke: invoke('view') }, lenses: { invoke: invoke('lens') }, html: { escape: esc },
+             manifest: { ready: Promise.resolve(), preflight: async () => ({ ok: true }) },
+             progress: { subscribe: () => () => {} }, cache: { invalidate() {}, clear() {} }, EmbabelError: Error };
+  })();
+  window.gateway = new Proxy({}, { get() { throw new Error('gateway must not be used by this page'); } });`;
+}
+
+/* Serve the page's real HTML with the two runtime scripts replaced by the stub; navigate, never setContent.
+ * https, because the clipboard the copy buttons use exists only in a secure context, as it does on a real appliance. */
+async function open(page, overrides = {}, delays = {}) {
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  page.on("console", (m) => { if (m.type() === "error") errors.push(m.text()); });
+  const doc = html
+    .replace('<script src="/api/v1/apps-runtime/v1/embabel.js"></script>', `<script>${stub(overrides, delays)}</script>`)
+    .replace('<script src="/api/v1/apps-runtime/gateway.js"></script>', "")
+    .replace('<link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">', "");
+  await page.route("https://app.test/apps/start-here/start-here.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
+  await page.goto("https://app.test/apps/start-here/start-here.html");
+  await page.waitForSelector("#asof:not(:empty)");
+  return errors;
+}
+
+test("a connected world, nothing built: three steps ticked, prompts from the installed realms, no console errors", async ({ page }) => {
+  const errors = await open(page, { "view:StartHereRealms:{}": FRESH_REALMS });
+  await expect(page.locator("#doors .chip.good")).toHaveCount(2);
+  await expect(page.locator("#progress .p.done")).toHaveCount(3);
+  await expect(page.locator("#step1")).toHaveClass(/done/);
+  const installed = rows("StartHereRealms").filter((r) => r.installed && r.name !== "start-here" && r.name !== "scope");
+  await expect(page.locator("#prompts .prompt")).toHaveCount(4);
+  await expect(page.locator("#prompts .prompt").first()).toContainText("start-here skill");
+  await expect(page.locator("#prompts-more .prompt")).toHaveCount(installed.filter((r) => r.description).length);
+  for (const r of installed.slice(0, 3)) await expect(page.locator("#prompts-more .prompt", { hasText: `the ${r.name} realm` })).toHaveCount(1);
+  const waiting = rows("StartHereWaiting");
+  await expect(page.locator("#waiting tbody tr")).toHaveCount(waiting.length);
+  for (const w of waiting) await expect(page.locator("#waiting tbody tr", { hasText: w.api })).toContainText(w.unlockedBy);
+  expect(errors).toEqual([]);
+});
+
+test("the registration command names this origin's code door and never a token", async ({ page }) => {
+  await open(page);
+  const cmd = await page.locator("#cmd-claude").innerText();
+  expect(cmd).toContain("claude mcp add --transport http --scope user embabel https://app.test/mcp/code");
+  expect(cmd).toContain("<your token>");
+  expect(cmd).not.toMatch(/Bearer [A-Za-z0-9_-]{20,}/);
+  await page.locator("#step2 details").nth(1).locator("summary").click();
+  expect(await page.locator("#cmd-desktop").innerText()).toContain("https://app.test/mcp\"");
+});
+
+test("the OS tabs switch the install commands", async ({ page }) => {
+  await open(page);
+  await page.locator('#os-tabs button[data-os="win"]').click();
+  await expect(page.locator('.cmd[data-os="win"]').first()).toBeVisible();
+  await expect(page.locator('.cmd[data-os="mac"]').first()).toBeHidden();
+  expect(await page.locator('.cmd[data-os="win"]').first().innerText()).toContain("irm https://claude.ai/install.ps1");
+  await page.locator('#os-tabs button[data-os="mac"]').click();
+  expect(await page.locator('.cmd[data-os="mac"]').first().innerText()).toContain("curl -fsSL https://claude.ai/install.sh");
+});
+
+test("nothing connected yet: steps open, the page watches the code door and notices the handshake", async ({ page }) => {
+  await page.clock.install();
+  const errors = await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
+  await expect(page.locator("#doors .chip.warn")).toHaveCount(2);
+  await expect(page.locator("#progress .p.now")).toHaveText(/Get a coding agent/);
+  await expect(page.locator("#doors .pulse")).toHaveCount(1);
+  const before = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
+  // The agent connects: the next read says so, and the watching stops.
+  await page.evaluate((connected) => { window.embabel.__set = connected; }, envelope("StartHereDoors", rows("StartHereDoors")));
+  await page.evaluate(() => {
+    const real = window.embabel.views.invoke;
+    window.embabel.views.invoke = async (id, args) => (id === "StartHereDoors" && window.embabel.__set) ? (window.__calls.push("view:StartHereDoors:{}"), window.embabel.__set) : real(id, args);
+  });
+  await page.clock.runFor(9000);
+  await expect(page.locator("#doors .chip.good")).toHaveCount(2);
+  await expect(page.locator("#progress .p.done")).toHaveCount(3);
+  const after = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
+  expect(after).toBeGreaterThan(before);
+  await page.clock.runFor(30000);
+  const settled = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
+  expect(settled).toBe(after);
+  expect(errors).toEqual([]);
+});
+
+test("empty cases are said, not blank", async ({ page }) => {
+  await open(page, { "view:StartHereWaiting:{}": envelope("StartHereWaiting", []), "view:StartHereBuilt:{}": envelope("StartHereBuilt", []), "view:StartHereRealms:{}": FRESH_REALMS });
+  await expect(page.locator("#waiting-none")).toContainText("nothing is waiting for a key");
+  await expect(page.locator("#built")).toContainText("Nothing of yours yet");
+});
+
+test("something built: the last step ticks and the thing is listed", async ({ page }) => {
+  await open(page, { "view:StartHereRealms:{}": FRESH_REALMS, "view:StartHereBuilt:{}": envelope("StartHereBuilt", [{ kind: "view", name: "MyOverdue", description: "Invoices past due. Mine." }]) });
+  await expect(page.locator("#progress .p.done")).toHaveCount(4);
+  await expect(page.locator("#built tbody tr", { hasText: "MyOverdue" })).toContainText("Invoices past due");
+  await expect(page.locator("#built")).toContainText("This world is yours now");
+});
+
+test("a realm the person built counts too, and this realm never does", async ({ page }) => {
+  const mine = rows("StartHereRealms").map((r) => ({ ...r, userAuthored: r.name === "paperless" || r.name === "start-here" || r.name === "scope" }));
+  await open(page, { "view:StartHereRealms:{}": envelope("StartHereRealms", mine) });
+  await expect(page.locator("#progress .p.done")).toHaveCount(4);
+  await expect(page.locator("#built tbody tr")).toHaveCount(1);
+  await expect(page.locator("#built tbody tr")).toContainText("paperless");
+});
+
+test("a failed view says so where its panel is, and the rest of the page still renders", async ({ page }) => {
+  await open(page, { "view:StartHereWaiting:{}": FAILED });
+  await expect(page.locator("#waiting .state.err")).toContainText("StartHereWaiting did not answer");
+  await expect(page.locator("#banners .state.err")).toContainText("StartHereWaiting");
+  await expect(page.locator("#prompts .prompt")).toHaveCount(4);
+  await expect(page.locator("#doors .chip.good")).toHaveCount(2);
+});
+
+test("copying a command works while a slow read is still in flight", async ({ page, context }) => {
+  await context.grantPermissions(["clipboard-read", "clipboard-write"]);
+  await open(page, {}, { "view:StartHereRealms:{}": 2500 });
+  await expect(page.locator("#prompts .prompt")).toHaveCount(0);
+  await page.locator("#cmd-claude .copy").click();
+  await expect(page.locator("#cmd-claude .copy")).toHaveText("Copied");
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text).toContain("claude mcp add --transport http --scope user embabel https://app.test/mcp/code");
+  await expect(page.locator("#prompts .prompt")).toHaveCount(4, { timeout: 5000 });
+});
+
+test("how it works shows every view's Cypher, and the badge is visible", async ({ page }) => {
+  await open(page);
+  const badge = page.locator("#embabel-badge");
+  await expect(badge).toBeVisible();
+  await expect(badge).toContainText("Embabel Worlds");
+  expect(await badge.locator("a").getAttribute("href")).toBe("https://worlds.embabel.com");
+  const box = await badge.boundingBox();
+  const viewport = page.viewportSize();
+  expect(box.y + box.height).toBeLessThanOrEqual(viewport.height + 1);
+  await expect(page.locator("#how-it-works")).toBeHidden();
+  await page.locator('footer a[href="#how-it-works"]').click();
+  await expect(page.locator("#how-it-works")).toBeVisible();
+  for (const name of ["StartHereDoors", "StartHereRealms", "StartHereWaiting", "StartHereBuilt"]) {
+    await expect(page.locator("#cypher h4", { hasText: name })).toHaveCount(1);
+  }
+  expect(await page.locator("#cypher pre").first().innerText()).toContain("MATCH (me:AssistantUser)-[:HAS_CONFIG]->(d:ConfigMcpDoor)");
+});

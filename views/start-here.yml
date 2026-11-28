@@ -1,0 +1,62 @@
+# The facts the Start here app reads. Each is a question about the world as it is now, answered from
+# the configuration nodes the appliance keeps for the signed-in person, so nothing can go stale:
+# connect an agent and the door says so; uninstall a realm and it leaves the list.
+#
+# Flat on purpose. Scoped Cypher has no UNION, and a compound "connected OR has a view OR has a realm"
+# short-circuits when its first MATCH yields nothing — the next-steps content learned that the hard
+# way. Four plain views, and the app does the arithmetic.
+
+- name: StartHereDoors
+  description: >
+    SELECT THIS for: has a coding agent (or a chat client) ever connected to this world; when was it
+    first and last seen; how many sessions. One row per MCP door — `code` is the door a coding agent
+    is wired to, `chat` the one a chat client uses. `everConnected` false means nothing has completed
+    a handshake there yet; it is the signal that onboarding is not finished.
+  cypher: |
+    MATCH (me:AssistantUser)-[:HAS_CONFIG]->(d:ConfigMcpDoor)
+    RETURN d.name AS door,
+           d.enabled AS enabled,
+           d.everConnected AS everConnected,
+           d.firstSeenAt AS firstSeenAt,
+           d.lastSeenAt AS lastSeenAt,
+           d.sessions AS sessions
+    ORDER BY door
+
+- name: StartHereRealms
+  description: >
+    SELECT THIS for: which realms this world has installed and which are in the catalogue but not;
+    what each is for; which the person built themselves (`userAuthored`). The installed ones are what
+    a connected agent can already answer about and the material for the first prompts.
+  cypher: |
+    MATCH (r:Realm)
+    RETURN r.name AS name,
+           r.installed AS installed,
+           r.version AS version,
+           r.userAuthored AS userAuthored,
+           r.category AS category,
+           r.description AS description,
+           r.tags AS tags
+    ORDER BY installed DESC, name
+
+- name: StartHereWaiting
+  description: >
+    SELECT THIS for: which APIs this world declares but cannot call yet because a key is missing, and
+    which key unlocks each. Every row is a realm that is installed and inert. No rows means nothing is
+    waiting.
+  cypher: |
+    MATCH (me:AssistantUser)-[:HAS_CONFIG]->(s:ConfigSkippedApi)
+    RETURN s.name AS api,
+           s.reason AS reason,
+           s.unlockedBy AS unlockedBy
+    ORDER BY api
+
+- name: StartHereBuilt
+  description: >
+    SELECT THIS for: what the person has made in this world so far — views and actions they authored
+    themselves, as opposed to the ones realms shipped. One row per thing with its kind. No rows means
+    nothing of their own yet, which is the state the Start here app exists to change.
+  cypher: |
+    MATCH (me:AssistantUser)-[:HAS_CONFIG]->(v:ConfigView)
+    WHERE v.userAuthored
+    RETURN 'view' AS kind, v.name AS name, v.description AS description
+    ORDER BY name

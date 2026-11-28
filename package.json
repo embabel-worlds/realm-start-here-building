@@ -1,0 +1,14 @@
+{
+  "name": "realm-start-here",
+  "version": "0.1.0",
+  "private": true,
+  "description": "The first screen of a new Embabel world, as a realm: an app that reads the world and says what to do next",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test:app": "playwright test",
+    "verify": "python3 tests/verify.py"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0"
+  }
+}
