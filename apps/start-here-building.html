@@ -3,13 +3,13 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Start here</title>
+<title>Start here: building</title>
 <meta name="description" content="Your world, and what to do with it first: get a coding agent, point it at this world, watch it connect, then the first things to ask. The page reads the world and moves on as you do.">
 <link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">
 <script src="/api/v1/apps-runtime/v1/embabel.js"></script>
 <script src="/api/v1/apps-runtime/gateway.js"></script>
 <script type="application/embabel-app+json">
-{"version": 1, "name": "start-here", "title": "Start here", "requires": {"lenses": [], "views": ["StartHereDoors", "StartHereRealms", "StartHereWaiting", "StartHereBuilt"], "realms": ["start-here"], "namespaces": []}}
+{"version": 1, "name": "start-here-building", "title": "Start here: building", "requires": {"lenses": [], "views": ["StartHereDoors", "StartHereRealms", "StartHereWaiting", "StartHereBuilt"], "realms": ["start-here-building"], "namespaces": []}}
 </script>
 <style>
   :root { --bg:#0a0a0f; --surface:#13131a; --surface-2:#181822; --border:#1e1e2e; --border-2:#2a2a3d; --text:#e5e7eb; --dim:#6b7280; --mid:#9ca3af;
@@ -103,7 +103,7 @@
       <img src="embabel-mark.png" alt="">
     </div>
     <div class="words">
-      <h1>Start here</h1>
+      <h1>Start here: building</h1>
       <p class="lede">Your world is up. The fastest way to use it is a coding agent you already pay for, talking to it in plain English. This page reads the world as you go and ticks each step off by itself.</p>
       <div class="asof" id="asof"></div>
     </div>
@@ -224,7 +224,7 @@
   </section>
 
   <footer class="foot">
-    This page is always under <b>Apps → Start here</b>. · <a href="#how-it-works">How it works</a> · Start here is a realm: when it has done its job, uninstall <b>start-here</b> from <a href="#" data-console="realms">the Realm Store</a> and it goes; the <b>scope</b> skill it brought stays.
+    This page is always under <b>Apps → Start here: building</b>. · <a href="#how-it-works">How it works</a> · This page is a realm: when it has done its job, uninstall <b>start-here-building</b> from <a href="#" data-console="realms">the Realm Store</a> and it goes; the <b>scope</b> skill it brought stays.
   </footer>
 
   <section id="how-it-works" class="step">
@@ -235,7 +235,7 @@
     <p><b>Realms</b> are the catalogue the world reads, installed or not, with the realm's own description. <b>Waiting</b> is every API an installed realm declares but cannot call because its key is missing, with the key that unlocks it. <b>Built</b> is what the person authored themselves, as opposed to what realms shipped.</p>
     <p>The commands in steps 1 and 2 are not data: the install lines are the vendors' published installers, and the registration command is built from this page's own origin. The token is never fetched by this page; the console's Coding agents settings hold it.</p>
     <h3>2. The questions</h3>
-    <p>Every view this page runs, with the Cypher that runs. These are the definitions shipped in the realm's <code>views/start-here.yml</code>; the realm's test harness checks the two do not drift.</p>
+    <p>Every view this page runs, with the Cypher that runs. These are the definitions shipped in the realm's <code>views/start-here-building.yml</code>; the realm's test harness checks the two do not drift.</p>
     <div id="cypher"></div>
     <h3>3. What an empty panel means</h3>
     <p>No rows from <b>StartHereWaiting</b> means nothing is inert: every installed realm can call what it declares. No rows from <b>StartHereBuilt</b> means the person has made nothing of their own yet, which is the state this page exists to change. A door with <code>everConnected</code> false has never been handshaken; the page keeps reading it every few seconds until it has.</p>
@@ -359,11 +359,11 @@ ORDER BY name`,
   function showAgent(id) {
     document.querySelectorAll('#step2 .agent').forEach((el) => el.classList.toggle('shown', el.dataset.agent === id));
     document.querySelectorAll('#agent-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.agent === id));
-    try { sessionStorage.setItem('start-here.agent', id); } catch (_) {}
+    try { sessionStorage.setItem('start-here-building.agent', id); } catch (_) {}
   }
   document.querySelectorAll('#agent-tabs button').forEach((b) => b.addEventListener('click', () => showAgent(b.dataset.agent)));
   document.querySelectorAll('#works-with button').forEach((b) => b.addEventListener('click', () => { showAgent(b.dataset.pick); $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
-  let remembered = null; try { remembered = sessionStorage.getItem('start-here.agent'); } catch (_) {}
+  let remembered = null; try { remembered = sessionStorage.getItem('start-here-building.agent'); } catch (_) {}
   showAgent(remembered && document.querySelector(`#step2 .agent[data-agent="${remembered}"]`) ? remembered : 'claude');
 
   /* ---- step 2 commands, built from this origin ---- */
@@ -397,7 +397,7 @@ ORDER BY name`,
   function progress() {
     const code = (state.doors || []).find((d) => d.door === 'code');
     const connected = !!(code && code.everConnected);
-    const built = (state.built && state.built.length > 0) || (state.realms || []).some((r) => r.installed && r.userAuthored && r.name !== 'start-here' && r.name !== 'scope');
+    const built = (state.built && state.built.length > 0) || (state.realms || []).some((r) => r.installed && r.userAuthored && r.name !== 'start-here-building' && r.name !== 'scope');
     const done = [connected, connected, connected, built];
     let current = done.indexOf(false); if (current < 0) current = -1;
     document.querySelectorAll('#progress .p').forEach((p, i) => {
@@ -444,8 +444,8 @@ ORDER BY name`,
   function renderPrompts() {
     const el = $('#prompts'); el.innerHTML = '';
     const more = $('#prompts-more'); more.innerHTML = '';
-    const installed = (state.realms || []).filter((r) => r.installed && r.name !== 'start-here' && r.name !== 'scope');
-    el.appendChild(promptCard('Activate the start-here skill and tell me what to do first.', 'The agent reads this world the way this page does, then offers you three things to do.'));
+    const installed = (state.realms || []).filter((r) => r.installed && r.name !== 'start-here-building' && r.name !== 'scope');
+    el.appendChild(promptCard('Activate the start-here-building skill and tell me what to do first.', 'The agent reads this world the way this page does, then offers you three things to do.'));
     el.appendChild(promptCard('What realms are installed in this world, and what can each one answer? Run one view from each so I can see real rows.', `${installed.length} installed right now.`));
     el.appendChild(promptCard('Activate the scope-realm skill. I want a realm over a system I own. Start the interview.', 'A Kubernetes namespace, a database, a repository, a SaaS tenant: the skill asks what you have and builds the realm with you.'));
     if (installed.length) {
@@ -480,7 +480,7 @@ ORDER BY name`,
     const el = $('#built');
     const views = state.built || [];
     // This realm and the one it requires are never "yours", whatever origin they were installed from.
-    const realms = (state.realms || []).filter((r) => r.installed && r.userAuthored && r.name !== 'start-here' && r.name !== 'scope');
+    const realms = (state.realms || []).filter((r) => r.installed && r.userAuthored && r.name !== 'start-here-building' && r.name !== 'scope');
     if (!views.length && !realms.length) {
       el.innerHTML = '<p class="note">Nothing of yours yet. The realms and views here all came in the box. The first view you save, the first app you ask for, the first realm you build with the scope skill: each shows up here.</p>';
       return;

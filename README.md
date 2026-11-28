@@ -1,4 +1,6 @@
-# realm-start-here
+# realm-start-here-building
+
+> **Start here: building** is the start for a person with a coding agent: the agent discovers the world and builds on it. A sibling start, for a person who adds existing realms and asks, is a separate realm.
 
 > **Experimental.** Tested on one appliance, as the first screen of a world that names it.
 
@@ -19,7 +21,7 @@ When the person has built a realm, a view or an app of their own, the last step 
 says so. Uninstalling this realm takes the page away; the `scope` realm it requires stays, because
 that is the skill the agent uses from then on.
 
-The page is always under *Apps → Start here*, and `next-steps/start-here.yml` puts *Open Start here*
+The page is always under *Apps → Start here*, and `next-steps/start-here-building.yml` puts *Open Start here*
 at the top of What next until a coding agent has connected. Links from the page into the console
 (Settings → Coding agents, the Realm Store) open beside the page, through the console's app links,
 never in its place.
@@ -36,7 +38,7 @@ never in its place.
 All four read the appliance's own configuration nodes for the signed-in person. Nothing is
 stored, nothing is written, and nothing can go stale.
 
-`skills/start-here/SKILL.md` is the agent's half: a session that opens in a new world reads the
+`skills/start-here-building/SKILL.md` is the agent's half: a session that opens in a new world reads the
 same four views, says what is here and what is waiting, and hands over to the `scope-realm` skill
 for building.
 
@@ -47,7 +49,7 @@ The world decides what opens on first arrival, never a realm. In a world templat
 
 ```yaml
 welcome:
-  open: app:start-here
+  open: app:start-here-building
 ```
 
 The console finds the app by that stem among the apps the world serves (a realm's app is served

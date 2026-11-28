@@ -1,5 +1,5 @@
-name: start-here
-version: 0.1.4
+name: start-here-building
+version: 0.2.0
 maturity: experimental
 category: productivity
 realmLabel: StartHereRealm
@@ -7,11 +7,11 @@ requires:
   # The skill a coding agent activates once it is connected. Requiring it means that by the time
   # the person has followed this realm's app to a connected agent, the skill it needs is in the world.
   scope: "[0.1.8,1.0.0)"
-url: https://github.com/embabel-worlds/realm-start-here
+url: https://github.com/embabel-worlds/realm-start-here-building
 author: Embabel
 tags: [onboarding, apps, coding-agents, getting-started]
 description: |
-  The first thing a person sees in a new world, as a realm: an app that reads the world and says
+  Start here: building. The first thing a person with a coding agent sees in a new world, as a realm: an app that reads the world and says
   what to do next. It knows whether a coding agent has ever connected, which realms are installed
   and which are waiting for a key, and it changes as the person progresses: install a coding agent
   (Claude Code or Codex, the commands for this machine), point it at this world's code door, watch
@@ -21,5 +21,5 @@ description: |
   presentation. Nothing here writes anything. When the person no longer needs it, uninstalling
   this realm takes the app away and leaves the scope skill behind.
 
-  A world makes this its first screen with `welcome.open: app:start-here` in its config/world.yml.
+  A world makes this its first screen with `welcome.open: app:start-here-building` in its config/world.yml.
   The world decides what opens on first arrival, never a realm.

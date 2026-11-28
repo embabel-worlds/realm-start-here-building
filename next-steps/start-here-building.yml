@@ -6,7 +6,7 @@
 # `href` is an app link the console resolves to the app's window (realm-spec: Linking into an app);
 # `chatInput` is for a surface with no app runner.
 
-- id: open-start-here
+- id: open-start-here-building
   order: 1
   surface: console
   category: setup
@@ -17,8 +17,8 @@
     something real. It ticks each step off by itself as the world sees it done.
   action:
     label: Open it
-    href: app://start-here/start-here
-    chatInput: Activate the start-here skill and tell me what to do first.
+    href: app://start-here-building/start-here-building
+    chatInput: Activate the start-here-building skill and tell me what to do first.
   doneWhen: |
     MATCH (me:AssistantUser)-[:HAS_CONFIG]->(d:ConfigMcpDoor {name: 'code'})
     WHERE d.everConnected

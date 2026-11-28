@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Verify the start-here realm against the appliance it is installed on.
+"""Verify the start-here-building realm against the appliance it is installed on.
 
 Ground truth for each view is a different door onto the same facts:
 
@@ -64,7 +64,7 @@ def view(name, args=None):
 
 
 def read_views_file():
-    text = open(os.path.join(ROOT, "views", "start-here.yml")).read()
+    text = open(os.path.join(ROOT, "views", "start-here-building.yml")).read()
     if yaml:
         return {v["name"]: v["cypher"].rstrip() for v in yaml.safe_load(text)}
     # Without PyYAML: each `cypher: |` block runs until the next top-level `- name:`.
@@ -103,7 +103,7 @@ listed = listed if isinstance(listed, list) else listed.get("realms", listed.get
 installed_rest = sorted(r["name"] for r in listed if r.get("installed", True))
 installed_view = sorted(r["name"] for r in realms if r["installed"])
 check(installed_rest == installed_view, f"installed set equal: {len(installed_view)} realms")
-check("start-here" in installed_view, "this realm is installed")
+check("start-here-building" in installed_view, "this realm is installed")
 check("scope" in installed_view, "the required scope realm is installed beside it")
 # A realm without a description is that realm's gap, not this one's: the app skips it in the per-realm prompts.
 undescribed = [r["name"] for r in realms if r["installed"] and not r.get("description")]
@@ -118,17 +118,17 @@ print("== StartHereBuilt ==")
 check(all(b.get("kind") == "view" and b.get("name") for b in built), f"every built row is a named view ({len(built)} rows)")
 
 print("== the app ==")
-app_path = os.path.join(ROOT, "apps", "start-here.html")
+app_path = os.path.join(ROOT, "apps", "start-here-building.html")
 app = open(app_path).read()
 manifest = json.loads(re.search(r'<script type="application/embabel-app\+json">\s*(\{.*?\})\s*</script>', app, re.S).group(1))
 views_file = read_views_file()
 check(sorted(manifest["requires"]["views"]) == sorted(views_file), "manifest names exactly the realm's views")
-check(manifest["requires"]["realms"] == ["start-here"], "manifest requires this realm")
+check(manifest["requires"]["realms"] == ["start-here-building"], "manifest requires this realm")
 for name, cypher in views_file.items():
     check(html.escape(cypher, quote=False) in app or cypher in app, f"how-it-works shows {name}'s Cypher as the view file has it")
 check('id="embabel-badge"' in app and "worlds.embabel.com" in app, "the Embabel badge is in the page with its link")
 check("Bearer <" in app and "AUTH_TOKEN\"" not in app and not re.search(r"Bearer [A-Za-z0-9_-]{20,}", app), "no token in the page, only a placeholder")
-served = urllib.request.Request(APPLIANCE + "/apps/start-here/start-here.html")
+served = urllib.request.Request(APPLIANCE + "/apps/start-here-building/start-here-building.html")
 if AUTH:
     served.add_header("Authorization", "Basic " + base64.b64encode(AUTH.encode()).decode())
 with urllib.request.urlopen(served, timeout=30) as r:

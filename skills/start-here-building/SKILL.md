@@ -1,9 +1,9 @@
 ---
-name: start-here
+name: start-here-building
 description: "The first session in a new Embabel world: a person has just connected a coding agent and asks what to do, what this world can do, or says 'I just installed this'. Read the world's state through the StartHere views, say what is already here and what is waiting for a key, and hand over to the scope-realm skill for building. Use whenever a session opens in a world whose owner is clearly new to it."
 ---
 
-# Start here
+# Start here: building
 
 The person has an appliance, a world with some realms in it, and a coding agent that has just
 connected. They do not yet know what the world can answer, and they may not know what a realm is.
@@ -43,7 +43,7 @@ they were paying full attention.
 ## 4. When the world is past needing this
 
 Once the owner has built a realm, a view or an app of their own, this realm has done its work. Say
-that the Start here app can be removed by uninstalling the `start-here` realm from the Realm Store,
+that the Start here app can be removed by uninstalling the `start-here-building` realm from the Realm Store,
 and that the `scope` realm stays.
 
 ## What this skill does not do

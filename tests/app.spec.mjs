@@ -12,7 +12,7 @@ import { fileURLToPath } from "node:url";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const root = join(here, "..");
-const html = readFileSync(join(root, "apps", "start-here.html"), "utf8");
+const html = readFileSync(join(root, "apps", "start-here-building.html"), "utf8");
 
 const fixtures = {};
 for (const f of readdirSync(join(here, "fixtures")).filter((f) => f.startsWith("view-") && f.endsWith(".json"))) {
@@ -54,7 +54,7 @@ function stub(overrides = {}, delays = {}) {
 
 /* The images beside the page, served as the appliance serves a realm's app assets. */
 async function serveAssets(page) {
-  await page.route(/https:\/\/app\.test\/apps\/start-here\/.+\.(png|webp)$/, (r) => {
+  await page.route(/https:\/\/app\.test\/apps\/start-here-building\/.+\.(png|webp)$/, (r) => {
     const name = new URL(r.request().url()).pathname.split("/").pop();
     r.fulfill({ status: 200, contentType: name.endsWith(".png") ? "image/png" : "image/webp", body: readFileSync(join(root, "apps", name)) });
   });
@@ -70,9 +70,9 @@ async function open(page, overrides = {}, delays = {}) {
     .replace('<script src="/api/v1/apps-runtime/v1/embabel.js"></script>', `<script>${stub(overrides, delays)}</script>`)
     .replace('<script src="/api/v1/apps-runtime/gateway.js"></script>', "")
     .replace('<link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">', "");
-  await page.route("https://app.test/apps/start-here/start-here.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
+  await page.route("https://app.test/apps/start-here-building/start-here-building.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
   await serveAssets(page);
-  await page.goto("https://app.test/apps/start-here/start-here.html");
+  await page.goto("https://app.test/apps/start-here-building/start-here-building.html");
   await page.waitForSelector("#asof:not(:empty)");
   return errors;
 }
@@ -84,9 +84,9 @@ test("a connected world, nothing built: three steps ticked, prompts from the ins
   await expect(page.locator("#step1")).toHaveClass(/done/);
   await expect(page.locator("#orb")).toHaveClass(/connected/);
   await expect(page.locator("#orb")).not.toHaveClass(/built/);
-  const installed = rows("StartHereRealms").filter((r) => r.installed && r.name !== "start-here" && r.name !== "scope");
+  const installed = rows("StartHereRealms").filter((r) => r.installed && r.name !== "start-here-building" && r.name !== "scope");
   await expect(page.locator("#prompts .prompt")).toHaveCount(4);
-  await expect(page.locator("#prompts .prompt").first()).toContainText("start-here skill");
+  await expect(page.locator("#prompts .prompt").first()).toContainText("start-here-building skill");
   await expect(page.locator("#prompts-more .prompt")).toHaveCount(installed.filter((r) => r.description).length);
   for (const r of installed.slice(0, 3)) await expect(page.locator("#prompts-more .prompt", { hasText: `the ${r.name} realm` })).toHaveCount(1);
   const waiting = rows("StartHereWaiting");
@@ -132,9 +132,9 @@ test("inside the console, console places are asked for as app links, not navigat
     .replace('<script src="/api/v1/apps-runtime/v1/embabel.js"></script>', `<script>${stub()}</script>`)
     .replace('<script src="/api/v1/apps-runtime/gateway.js"></script>', "")
     .replace('<link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">', "");
-  await page.route("https://app.test/apps/start-here/start-here.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
+  await page.route("https://app.test/apps/start-here-building/start-here-building.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
   await serveAssets(page);
-  await page.route("https://app.test/host.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: `<!DOCTYPE html><html><body><script>window.__asked = []; addEventListener('message', (e) => window.__asked.push(e.data));</script><iframe id="app" src="/apps/start-here/start-here.html" style="width:1200px;height:800px"></iframe></body></html>` }));
+  await page.route("https://app.test/host.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: `<!DOCTYPE html><html><body><script>window.__asked = []; addEventListener('message', (e) => window.__asked.push(e.data));</script><iframe id="app" src="/apps/start-here-building/start-here-building.html" style="width:1200px;height:800px"></iframe></body></html>` }));
   await page.goto("https://app.test/host.html");
   const frame = page.frameLocator("#app");
   await frame.locator("#asof:not(:empty)").waitFor();
@@ -193,7 +193,7 @@ test("something built: the last step ticks and the thing is listed", async ({ pa
 });
 
 test("a realm the person built counts too, and this realm never does", async ({ page }) => {
-  const mine = rows("StartHereRealms").map((r) => ({ ...r, userAuthored: r.name === "paperless" || r.name === "start-here" || r.name === "scope" }));
+  const mine = rows("StartHereRealms").map((r) => ({ ...r, userAuthored: r.name === "paperless" || r.name === "start-here-building" || r.name === "scope" }));
   await open(page, { "view:StartHereRealms:{}": envelope("StartHereRealms", mine) });
   await expect(page.locator("#progress .p.done")).toHaveCount(4);
   await expect(page.locator("#built tbody tr")).toHaveCount(1);
