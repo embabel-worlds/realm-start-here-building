@@ -51,6 +51,7 @@
   .cmd .copy.did { color:var(--good); border-color:var(--good); }
   .cmd .ph { color:var(--warn); }
   .label { color:var(--dim); font-size:12.5px; margin:12px 0 2px; text-transform:uppercase; letter-spacing:.06em; }
+  .label a.guide { text-transform:none; letter-spacing:0; margin-left:8px; font-size:12.5px; }
   .two { display:grid; grid-template-columns:1fr 1fr; gap:14px; } @media (max-width:760px) { .two { grid-template-columns:1fr; } }
   .btn { display:inline-block; font:inherit; font-size:14px; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:9px; padding:7px 14px; cursor:pointer; }
   .btn:hover { border-color:var(--cyan); text-decoration:none; } .btn.primary { border-color:var(--cyan); color:var(--cyan); }
@@ -101,13 +102,13 @@
     </div>
     <div class="two">
       <div>
-        <div class="label">Claude Code</div>
+        <div class="label">Claude Code <a class="guide" href="https://code.claude.com/docs/en/setup" target="_blank" rel="noopener noreferrer">install guide ↗</a></div>
         <div class="cmd" data-os="mac">curl -fsSL https://claude.ai/install.sh | bash</div>
         <div class="cmd" data-os="win">irm https://claude.ai/install.ps1 | iex</div>
         <p class="note">Then open a new terminal, run <b>claude</b>, and sign in with your Claude account. It needs a Pro, Max, Team or Enterprise plan; the free plan does not include Claude Code.</p>
       </div>
       <div>
-        <div class="label">Codex</div>
+        <div class="label">Codex <a class="guide" href="https://developers.openai.com/codex/" target="_blank" rel="noopener noreferrer">install guide ↗</a></div>
         <div class="cmd" data-os="mac">curl -fsSL https://chatgpt.com/codex/install.sh | sh</div>
         <div class="cmd" data-os="win">npm install -g @openai/codex</div>
         <p class="note">Then run <b>codex</b> and sign in with ChatGPT. The Windows line needs Node.js installed first.</p>
@@ -163,7 +164,7 @@
   </section>
 
   <footer class="foot">
-    <a href="#how-it-works">How it works</a> · Start here is a realm. When this page has done its job, uninstall <b>start-here</b> from <a href="#" data-console="realms">the Realm Store</a> and it goes; the <b>scope</b> skill it brought stays.
+    This page is always under <b>Apps → Start here</b>. · <a href="#how-it-works">How it works</a> · Start here is a realm: when it has done its job, uninstall <b>start-here</b> from <a href="#" data-console="realms">the Realm Store</a> and it goes; the <b>scope</b> skill it brought stays.
   </footer>
 
   <section id="how-it-works" class="step">
@@ -261,17 +262,20 @@ ORDER BY name`,
   function command(el, html, plain) { el.innerHTML = html; copyable(el, plain); }
   document.querySelectorAll('.cmd[data-os]').forEach((el) => { const t = el.textContent.trim(); command(el, esc(t), t); });
 
-  /* The console is the window around this one. A hash on it opens the window the link names; on
-     its own (opened outside the console) the console is opened to that place instead. */
+  /* A place in the console (Settings at a section, the Realm Store) opens BESIDE this page, never
+     instead of it: the console around this frame is asked, by an app link, to open that window.
+     Navigating the console's own address away from this app closed it, and a person who had just
+     been told to fetch a token from Settings came back to nothing. On its own, outside the
+     console, the console is opened to that place in another tab and this page stays. */
+  function openInConsole(place) {
+    const link = 'app://host/' + place.replace('/', '#');
+    try {
+      if (window.parent !== window) { window.parent.postMessage({ type: 'worlds-open', url: link }, origin); return; }
+    } catch (_) { /* not reachable: fall through */ }
+    window.open('/ui/#' + place, '_blank', 'noopener');
+  }
   document.querySelectorAll('a[data-console]').forEach((a) => {
-    a.addEventListener('click', (ev) => {
-      ev.preventDefault();
-      const hash = '#' + a.dataset.console;
-      try {
-        if (window.top !== window && window.top.location.origin === origin) { window.top.location.hash = hash; return; }
-      } catch (_) { /* a different origin: fall through */ }
-      window.open('/ui/' + hash, '_blank', 'noopener');
-    });
+    a.addEventListener('click', (ev) => { ev.preventDefault(); openInConsole(a.dataset.console); });
   });
 
   /* ---- OS tabs ---- */
@@ -378,7 +382,7 @@ ORDER BY name`,
       <table><thead><tr><th>API</th><th>Unlocked by</th><th>Why it is waiting</th></tr></thead><tbody>
       ${rows.map((w) => `<tr><td>${esc(w.api)}</td><td class="mono">${esc(w.unlockedBy || '')}</td><td class="dim">${esc(w.reason || '')}</td></tr>`).join('')}
       </tbody></table>`;
-    el.querySelectorAll('a[data-console]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); try { if (window.top !== window && window.top.location.origin === origin) { window.top.location.hash = '#' + a.dataset.console; return; } } catch (_) {} window.open('/ui/#' + a.dataset.console, '_blank', 'noopener'); }));
+    el.querySelectorAll('a[data-console]').forEach((a) => a.addEventListener('click', (ev) => { ev.preventDefault(); openInConsole(a.dataset.console); }));
   }
 
   /* ---- built ---- */

@@ -19,6 +19,11 @@ When the person has built a realm, a view or an app of their own, the last step 
 says so. Uninstalling this realm takes the page away; the `scope` realm it requires stays, because
 that is the skill the agent uses from then on.
 
+The page is always under *Apps → Start here*, and `next-steps/start-here.yml` puts *Open Start here*
+at the top of What next until a coding agent has connected. Links from the page into the console
+(Settings → Coding agents, the Realm Store) open beside the page, through the console's app links,
+never in its place.
+
 ## Views
 
 | view | question |

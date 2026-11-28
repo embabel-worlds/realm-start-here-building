@@ -1,0 +1,25 @@
+# The way back to the Start here app, as a step on What next: the console opens the app on a
+# person's first arrival and never again, and somebody who closed it should not have to know that
+# apps live under Apps. The step clears when a coding agent has connected to the code door, which
+# is the page's own third step; until then it is the thing to do.
+#
+# `href` is an app link the console resolves to the app's window (realm-spec: Linking into an app);
+# `chatInput` is for a surface with no app runner.
+
+- id: open-start-here
+  order: 1
+  surface: console
+  category: setup
+  icon: play
+  title: Open Start here
+  body: >
+    The page that walks you through getting a coding agent, pointing it at this world and asking it
+    something real. It ticks each step off by itself as the world sees it done.
+  action:
+    label: Open it
+    href: app://start-here/start-here
+    chatInput: Activate the start-here skill and tell me what to do first.
+  doneWhen: |
+    MATCH (me:AssistantUser)-[:HAS_CONFIG]->(d:ConfigMcpDoor {name: 'code'})
+    WHERE d.everConnected
+    RETURN d
