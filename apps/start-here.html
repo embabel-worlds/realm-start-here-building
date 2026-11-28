@@ -56,7 +56,11 @@
   .chip.good { background:var(--good-soft); color:var(--good); border-color:transparent; }
   .chip.warn { background:var(--warn-soft); color:var(--warn); border-color:transparent; }
   .chip.bad { background:var(--bad-soft); color:var(--bad); border-color:transparent; }
-  .tabs { display:flex; gap:6px; margin:8px 0 10px; }
+  .tabs { display:flex; gap:6px; margin:8px 0 10px; flex-wrap:wrap; }
+  .agents { display:flex; gap:8px; flex-wrap:wrap; margin:6px 0 8px; }
+  .agents button { font:inherit; font-size:13px; color:var(--text); background:var(--surface-2); border:1px solid var(--border-2); border-radius:999px; padding:5px 12px; cursor:pointer; }
+  .agents button:hover { border-color:var(--cyan); color:var(--cyan); }
+  .agent { display:none; } .agent.shown { display:block; }
   .tabs button { font:inherit; font-size:13px; color:var(--mid); background:var(--surface-2); border:1px solid var(--border-2); border-radius:8px; padding:5px 12px; cursor:pointer; }
   .tabs button.active { color:var(--cyan); border-color:var(--cyan); }
   .cmd { position:relative; background:#0d0d14; border:1px solid var(--border-2); border-radius:10px; padding:12px 92px 12px 14px; margin:8px 0; font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size:13px; line-height:1.5; white-space:pre-wrap; word-break:break-all; color:#d7dbe3; }
@@ -135,55 +139,66 @@
         <p class="note">Then run <b>codex</b> and sign in with ChatGPT. The Windows line needs Node.js installed first.</p>
       </div>
     </div>
-    <details>
-      <summary>Already have Copilot, Cursor, Claude Desktop, or something else?</summary>
-      <p class="note">If <b>claude</b> or <b>codex</b> already runs in your terminal, skip to step 2.</p>
-      <p class="note"><b>GitHub Copilot</b>, in VS Code's agent mode or the <a href="https://github.com/github/copilot-cli" target="_blank" rel="noopener noreferrer">Copilot CLI</a>, and <b>Cursor</b> both speak MCP and work here; step 2 has their settings. Whichever assistant your company already pays for is the one to point at this world.</p>
-      <p class="note"><b>Claude Desktop and claude.ai</b> reach MCP servers from Anthropic's cloud, so they can only connect to an appliance with a public HTTPS address. For an appliance on this machine, Claude Code is the direct route; Claude Desktop can still reach it through a local bridge, shown under step 2.</p>
-    </details>
+    <div class="label">Works with</div>
+    <div class="agents" id="works-with">
+      <button type="button" data-pick="claude">Claude Code</button>
+      <button type="button" data-pick="codex">Codex</button>
+      <button type="button" data-pick="vscode">GitHub Copilot in VS Code</button>
+      <button type="button" data-pick="copilot">Copilot CLI</button>
+      <button type="button" data-pick="cursor">Cursor</button>
+      <button type="button" data-pick="desktop">Claude Desktop</button>
+      <button type="button" data-pick="any">Any MCP client</button>
+    </div>
+    <p class="note">Whichever assistant your company already pays for is the one to point at this world. Pick it and step 2 shows its settings. If <b>claude</b> or <b>codex</b> already runs in your terminal, go straight to step 2.</p>
   </section>
 
   <section class="step" id="step2">
     <h2><span class="n">Step 2</span> Point it at this world</h2>
-    <p class="why">One command registers this world as an MCP server named <b>embabel</b>. The agent then sees your realms, views and documents as tools, and can build here. Nothing else on this machine is reachable through it.</p>
-    <div class="label">Claude Code</div>
-    <div class="cmd" id="cmd-claude"></div>
-    <p class="note">The token is the one thing this page will not show you. <a href="#" data-console="settings/agents">Settings → Coding agents</a> builds this exact command with your token filled in; copy it from there and paste it into your terminal.</p>
-    <details>
-      <summary>Codex instead</summary>
+    <p class="why">One setting registers this world as an MCP server named <b>embabel</b>. The agent then sees your realms, views and documents as tools, and can build here. Nothing else on this machine is reachable through it.</p>
+    <div class="tabs agent-tabs" id="agent-tabs">
+      <button type="button" data-agent="claude">Claude Code</button>
+      <button type="button" data-agent="codex">Codex</button>
+      <button type="button" data-agent="vscode">Copilot in VS Code</button>
+      <button type="button" data-agent="copilot">Copilot CLI</button>
+      <button type="button" data-agent="cursor">Cursor</button>
+      <button type="button" data-agent="desktop">Claude Desktop</button>
+      <button type="button" data-agent="any">Any MCP client</button>
+    </div>
+    <div class="agent" data-agent="claude">
+      <div class="label">One command, in a terminal</div>
+      <div class="cmd" id="cmd-claude"></div>
+      <p class="note">The token is the one thing this page will not show you. <a href="#" data-console="settings/agents">Settings → Coding agents</a> builds this exact command with your token filled in; copy it from there and paste it into your terminal.</p>
+    </div>
+    <div class="agent" data-agent="codex">
       <div class="label">~/.codex/config.toml</div>
       <div class="cmd" id="cmd-codex"></div>
       <p class="note">Same URL, same token, in Codex's own file. <a href="#" data-console="settings/agents">Settings → Coding agents</a> shows this block with the token in place.</p>
-    </details>
-    <details>
-      <summary>GitHub Copilot in VS Code</summary>
+    </div>
+    <div class="agent" data-agent="vscode">
       <div class="label">.vscode/mcp.json, or your profile's mcp.json</div>
       <div class="cmd" id="cmd-vscode"></div>
-      <p class="note">VS Code prompts for the token the first time and keeps it in its secret store; that is what the <b>inputs</b> entry is for. Or run <b>MCP: Add Server</b> from the Command Palette, choose HTTP, and give it the URL.</p>
-    </details>
-    <details>
-      <summary>GitHub Copilot CLI</summary>
+      <p class="note">VS Code asks for the token the first time and keeps it in its secret store; that is what the <b>inputs</b> entry is for. Or run <b>MCP: Add Server</b> from the Command Palette, choose HTTP, and give it the URL. Needs a Copilot plan.</p>
+    </div>
+    <div class="agent" data-agent="copilot">
       <div class="label">~/.copilot/mcp-config.json</div>
       <div class="cmd" id="cmd-copilot"></div>
       <p class="note">Copilot CLI installs with <b>curl -fsSL https://gh.io/copilot-install | bash</b>, <b>brew install copilot-cli</b> or <b>winget install GitHub.Copilot</b>, and signs in with your GitHub account.</p>
-    </details>
-    <details>
-      <summary>Cursor</summary>
+    </div>
+    <div class="agent" data-agent="cursor">
       <div class="label">~/.cursor/mcp.json</div>
       <div class="cmd" id="cmd-cursor"></div>
-    </details>
-    <details>
-      <summary>Claude Desktop, through a local bridge</summary>
+      <p class="note">Cursor reads this file on start; the server then appears under its MCP settings.</p>
+    </div>
+    <div class="agent" data-agent="desktop">
       <div class="label">claude_desktop_config.json</div>
       <div class="cmd" id="cmd-desktop"></div>
-      <p class="note">Needs Node.js 18 or later. This points Claude Desktop at the <b>chat</b> door, which answers questions; the code door above is for building. Restart Claude Desktop after saving the file.</p>
-    </details>
-    <details>
-      <summary>Any other MCP client</summary>
+      <p class="note"><b>Claude Desktop and claude.ai</b> reach MCP servers from Anthropic's cloud, so they connect directly only to an appliance with a public HTTPS address. For an appliance on this machine this local bridge does it; it needs Node.js 18 or later. It points Claude Desktop at the <b>chat</b> door, which answers questions; the code door is for building. Restart Claude Desktop after saving the file.</p>
+    </div>
+    <div class="agent" data-agent="any">
       <p class="note">Every client needs the same three things, however its settings spell them:</p>
       <div class="cmd" id="cmd-any"></div>
       <p class="note">Two doors: <b>/mcp/code</b> for an agent that builds here (realms, views, apps), <b>/mcp</b> for one that asks. Same credential for both. Then ask it <i>what realms are installed?</i>; an answer from your world means it is connected.</p>
-    </details>
+    </div>
   </section>
 
   <section class="step" id="step3">
@@ -339,6 +354,17 @@ ORDER BY name`,
   }
   document.querySelectorAll('#os-tabs button').forEach((b) => b.addEventListener('click', () => showOs(b.dataset.os)));
   showOs(isWin ? 'win' : 'mac');
+
+  /* ---- which agent: one set of settings showing at a time ---- */
+  function showAgent(id) {
+    document.querySelectorAll('#step2 .agent').forEach((el) => el.classList.toggle('shown', el.dataset.agent === id));
+    document.querySelectorAll('#agent-tabs button').forEach((b) => b.classList.toggle('active', b.dataset.agent === id));
+    try { sessionStorage.setItem('start-here.agent', id); } catch (_) {}
+  }
+  document.querySelectorAll('#agent-tabs button').forEach((b) => b.addEventListener('click', () => showAgent(b.dataset.agent)));
+  document.querySelectorAll('#works-with button').forEach((b) => b.addEventListener('click', () => { showAgent(b.dataset.pick); $('#step2').scrollIntoView({ behavior: 'smooth', block: 'start' }); }));
+  let remembered = null; try { remembered = sessionStorage.getItem('start-here.agent'); } catch (_) {}
+  showAgent(remembered && document.querySelector(`#step2 .agent[data-agent="${remembered}"]`) ? remembered : 'claude');
 
   /* ---- step 2 commands, built from this origin ---- */
   const claudeCmd = `claude mcp add --transport http --scope user embabel ${codeDoor} \\\n  --header "Authorization: Bearer <your token>"`;

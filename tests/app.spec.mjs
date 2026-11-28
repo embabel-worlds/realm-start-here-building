@@ -104,10 +104,17 @@ test("the registration commands name this origin's code door, never a token, and
   expect(cmd).not.toMatch(/Bearer [A-Za-z0-9_-]{20,}/);
   // A placeholder command offers the page that fills the token in, not Copy.
   await expect(page.locator("#cmd-claude .copy")).toHaveText("Get it with your token");
-  for (const summary of await page.locator("#step2 details summary").all()) await summary.click();
-  for (const id of ["cmd-vscode", "cmd-copilot", "cmd-cursor", "cmd-any", "cmd-desktop"]) {
+  // One agent's settings show at a time; every one names this origin's door.
+  await expect(page.locator("#step2 .agent.shown")).toHaveAttribute("data-agent", "claude");
+  for (const [tab, id] of [["vscode", "cmd-vscode"], ["copilot", "cmd-copilot"], ["cursor", "cmd-cursor"], ["any", "cmd-any"], ["desktop", "cmd-desktop"]]) {
+    await page.locator(`#agent-tabs button[data-agent="${tab}"]`).click();
+    await expect(page.locator(`#step2 .agent[data-agent="${tab}"]`)).toBeVisible();
     expect(await page.locator(`#${id}`).innerText(), id).toContain("https://app.test/mcp");
   }
+  // The works-with row under step 1 picks the same tab.
+  await page.locator('#works-with button[data-pick="codex"]').click();
+  await expect(page.locator("#step2 .agent.shown")).toHaveAttribute("data-agent", "codex");
+  await page.locator('#agent-tabs button[data-agent="claude"]').click();
   expect(await page.locator("#cmd-desktop").innerText()).toContain("https://app.test/mcp\"");
   await expect(page.locator("#cmd-cursor .copy")).toHaveText("Get it with your token");
   await expect(page.locator("#cmd-copilot .copy")).toHaveText("Get it with your token");
