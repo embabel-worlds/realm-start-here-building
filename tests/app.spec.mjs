@@ -52,6 +52,14 @@ function stub(overrides = {}, delays = {}) {
   window.gateway = new Proxy({}, { get() { throw new Error('gateway must not be used by this page'); } });`;
 }
 
+/* The images beside the page, served as the appliance serves a realm's app assets. */
+async function serveAssets(page) {
+  await page.route(/https:\/\/app\.test\/apps\/start-here\/.+\.(png|webp)$/, (r) => {
+    const name = new URL(r.request().url()).pathname.split("/").pop();
+    r.fulfill({ status: 200, contentType: name.endsWith(".png") ? "image/png" : "image/webp", body: readFileSync(join(root, "apps", name)) });
+  });
+}
+
 /* Serve the page's real HTML with the two runtime scripts replaced by the stub; navigate, never setContent.
  * https, because the clipboard the copy buttons use exists only in a secure context, as it does on a real appliance. */
 async function open(page, overrides = {}, delays = {}) {
@@ -63,6 +71,7 @@ async function open(page, overrides = {}, delays = {}) {
     .replace('<script src="/api/v1/apps-runtime/gateway.js"></script>', "")
     .replace('<link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">', "");
   await page.route("https://app.test/apps/start-here/start-here.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
+  await serveAssets(page);
   await page.goto("https://app.test/apps/start-here/start-here.html");
   await page.waitForSelector("#asof:not(:empty)");
   return errors;
@@ -73,6 +82,8 @@ test("a connected world, nothing built: three steps ticked, prompts from the ins
   await expect(page.locator("#doors .chip.good")).toHaveCount(2);
   await expect(page.locator("#progress .p.done")).toHaveCount(3);
   await expect(page.locator("#step1")).toHaveClass(/done/);
+  await expect(page.locator("#orb")).toHaveClass(/connected/);
+  await expect(page.locator("#orb")).not.toHaveClass(/built/);
   const installed = rows("StartHereRealms").filter((r) => r.installed && r.name !== "start-here" && r.name !== "scope");
   await expect(page.locator("#prompts .prompt")).toHaveCount(4);
   await expect(page.locator("#prompts .prompt").first()).toContainText("start-here skill");
@@ -84,14 +95,46 @@ test("a connected world, nothing built: three steps ticked, prompts from the ins
   expect(errors).toEqual([]);
 });
 
-test("the registration command names this origin's code door and never a token", async ({ page }) => {
+test("the registration commands name this origin's code door, never a token, and are not copyable until they have one", async ({ page }) => {
+  await page.addInitScript(() => { window.__opened = []; window.open = (url) => { window.__opened.push(String(url)); return null; }; });
   await open(page);
   const cmd = await page.locator("#cmd-claude").innerText();
   expect(cmd).toContain("claude mcp add --transport http --scope user embabel https://app.test/mcp/code");
   expect(cmd).toContain("<your token>");
   expect(cmd).not.toMatch(/Bearer [A-Za-z0-9_-]{20,}/);
-  await page.locator("#step2 details").nth(1).locator("summary").click();
+  // A placeholder command offers the page that fills the token in, not Copy.
+  await expect(page.locator("#cmd-claude .copy")).toHaveText("Get it with your token");
+  for (const summary of await page.locator("#step2 details summary").all()) await summary.click();
+  for (const id of ["cmd-vscode", "cmd-copilot", "cmd-cursor", "cmd-any", "cmd-desktop"]) {
+    expect(await page.locator(`#${id}`).innerText(), id).toContain("https://app.test/mcp");
+  }
   expect(await page.locator("#cmd-desktop").innerText()).toContain("https://app.test/mcp\"");
+  await expect(page.locator("#cmd-cursor .copy")).toHaveText("Get it with your token");
+  await expect(page.locator("#cmd-copilot .copy")).toHaveText("Get it with your token");
+  // Outside the console, the token button opens the console's settings in another tab and this page stays.
+  await page.locator("#cmd-claude .copy").click();
+  expect(await page.evaluate(() => window.__opened)).toEqual(["/ui/#settings/agents"]);
+  await expect(page.locator("#step1")).toBeVisible();
+});
+
+test("inside the console, console places are asked for as app links, not navigated to", async ({ page }) => {
+  // The page in a frame: its parent hears the request. Here the parent is the test's own document.
+  const errors = [];
+  page.on("pageerror", (e) => errors.push(String(e)));
+  const doc = html
+    .replace('<script src="/api/v1/apps-runtime/v1/embabel.js"></script>', `<script>${stub()}</script>`)
+    .replace('<script src="/api/v1/apps-runtime/gateway.js"></script>', "")
+    .replace('<link rel="stylesheet" href="/api/v1/apps-runtime/v1/theme.css">', "");
+  await page.route("https://app.test/apps/start-here/start-here.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: doc }));
+  await serveAssets(page);
+  await page.route("https://app.test/host.html", (r) => r.fulfill({ status: 200, contentType: "text/html", body: `<!DOCTYPE html><html><body><script>window.__asked = []; addEventListener('message', (e) => window.__asked.push(e.data));</script><iframe id="app" src="/apps/start-here/start-here.html" style="width:1200px;height:800px"></iframe></body></html>` }));
+  await page.goto("https://app.test/host.html");
+  const frame = page.frameLocator("#app");
+  await frame.locator("#asof:not(:empty)").waitFor();
+  await frame.locator('#step2 a[data-console="settings/agents"]').first().click();
+  await expect.poll(() => page.evaluate(() => window.__asked)).toEqual([{ type: "worlds-open", url: "app://host/settings#agents" }]);
+  await expect(frame.locator("#step1")).toBeVisible();
+  expect(errors).toEqual([]);
 });
 
 test("the OS tabs switch the install commands", async ({ page }) => {
@@ -108,6 +151,7 @@ test("nothing connected yet: steps open, the page watches the code door and noti
   await page.clock.install();
   const errors = await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
   await expect(page.locator("#doors .chip.warn")).toHaveCount(2);
+  await expect(page.locator("#orb")).not.toHaveClass(/connected/);
   await expect(page.locator("#progress .p.now")).toHaveText(/Get a coding agent/);
   await expect(page.locator("#doors .pulse")).toHaveCount(1);
   const before = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
@@ -161,10 +205,11 @@ test("copying a command works while a slow read is still in flight", async ({ pa
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page, {}, { "view:StartHereRealms:{}": 2500 });
   await expect(page.locator("#prompts .prompt")).toHaveCount(0);
-  await page.locator("#cmd-claude .copy").click();
-  await expect(page.locator("#cmd-claude .copy")).toHaveText("Copied");
+  const install = page.locator('.cmd[data-os="mac"]').first();
+  await install.locator(".copy").click();
+  await expect(install.locator(".copy")).toHaveText("Copied");
   const text = await page.evaluate(() => navigator.clipboard.readText());
-  expect(text).toContain("claude mcp add --transport http --scope user embabel https://app.test/mcp/code");
+  expect(text).toBe("curl -fsSL https://claude.ai/install.sh | bash");
   await expect(page.locator("#prompts .prompt")).toHaveCount(4, { timeout: 5000 });
 });
 
