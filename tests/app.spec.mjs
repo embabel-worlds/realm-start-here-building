@@ -104,6 +104,10 @@ test("the registration commands name this origin's code door, never a token, and
   expect(cmd).not.toMatch(/Bearer [A-Za-z0-9_-]{20,}/);
   // A placeholder command offers the page that fills the token in, not Copy.
   await expect(page.locator("#cmd-claude .copy")).toHaveText("Get it with your token");
+  // Connected, step 2 is folded to its heading; Show opens it.
+  await expect(page.locator("#cmd-claude")).toBeHidden();
+  await page.locator("#step2 .unfold").click();
+  await expect(page.locator("#cmd-claude")).toBeVisible();
   // One agent's settings show at a time; every one names this origin's door.
   await expect(page.locator("#step2 .agent.shown")).toHaveAttribute("data-agent", "claude");
   for (const [tab, id] of [["vscode", "cmd-vscode"], ["copilot", "cmd-copilot"], ["cursor", "cmd-cursor"], ["any", "cmd-any"], ["desktop", "cmd-desktop"]]) {
@@ -111,7 +115,8 @@ test("the registration commands name this origin's code door, never a token, and
     await expect(page.locator(`#step2 .agent[data-agent="${tab}"]`)).toBeVisible();
     expect(await page.locator(`#${id}`).innerText(), id).toContain("https://app.test/mcp");
   }
-  // The works-with row under step 1 picks the same tab.
+  // The works-with line under step 1 picks the same tab.
+  await page.locator("#step1 .unfold").click();
   await page.locator('#works-with button[data-pick="codex"]').click();
   await expect(page.locator("#step2 .agent.shown")).toHaveAttribute("data-agent", "codex");
   await page.locator('#agent-tabs button[data-agent="claude"]').click();
@@ -138,6 +143,7 @@ test("inside the console, console places are asked for as app links, not navigat
   await page.goto("https://app.test/host.html");
   const frame = page.frameLocator("#app");
   await frame.locator("#asof:not(:empty)").waitFor();
+  await frame.locator("#step2 .unfold").click();
   await frame.locator('#step2 a[data-console="settings/agents"]').first().click();
   await expect.poll(() => page.evaluate(() => window.__asked)).toEqual([{ type: "worlds-open", url: "app://host/settings#agents" }]);
   await expect(frame.locator("#step1")).toBeVisible();
@@ -146,6 +152,7 @@ test("inside the console, console places are asked for as app links, not navigat
 
 test("the OS tabs switch the install commands", async ({ page }) => {
   await open(page);
+  await page.locator("#step1 .unfold").click();
   await page.locator('#os-tabs button[data-os="win"]').click();
   await expect(page.locator('.cmd[data-os="win"]').first()).toBeVisible();
   await expect(page.locator('.cmd[data-os="mac"]').first()).toBeHidden();
@@ -212,6 +219,8 @@ test("copying a command works while a slow read is still in flight", async ({ pa
   await context.grantPermissions(["clipboard-read", "clipboard-write"]);
   await open(page, {}, { "view:StartHereRealms:{}": 2500 });
   await expect(page.locator("#prompts .prompt")).toHaveCount(0);
+  await expect(page.locator("#step1")).toHaveClass(/done/);
+  await page.locator("#step1 .unfold").click();
   const install = page.locator('.cmd[data-os="mac"]').first();
   await install.locator(".copy").click();
   await expect(install.locator(".copy")).toHaveText("Copied");
@@ -236,4 +245,58 @@ test("how it works shows every view's Cypher, and the badge is visible", async (
     await expect(page.locator("#cypher h4", { hasText: name })).toHaveCount(1);
   }
   expect(await page.locator("#cypher pre").first().innerText()).toContain("MATCH (me:AssistantUser)-[:HAS_CONFIG]->(d:ConfigMcpDoor)");
+});
+
+test("one clear next step: finished steps fold, and one default action follows the step that is next", async ({ page }) => {
+  // Nothing connected: step 1 is next, open, and its first install command's Copy is the one default action.
+  await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
+  await expect(page.locator(".primary")).toHaveCount(1);
+  await expect(page.locator('#step1 .cmd[data-os="mac"]').first().locator(".copy")).toHaveClass(/primary/);
+  await expect(page.locator("#step1 .unfold")).toBeHidden();
+  await page.locator('#os-tabs button[data-os="win"]').click();
+  await expect(page.locator(".primary")).toHaveCount(1);
+  await expect(page.locator('#step1 .cmd[data-os="win"]').first().locator(".copy")).toHaveClass(/primary/);
+  // The keys waiting are folded behind one line, with the table and the way to Settings inside.
+  await expect(page.locator("#waiting-more summary")).toHaveText(`${rows("StartHereWaiting").length} integrations waiting for a key`);
+  await expect(page.locator("#waiting table")).toBeHidden();
+  await page.locator("#waiting-more summary").click();
+  await expect(page.locator("#waiting table")).toBeVisible();
+  await expect(page.locator('#waiting a[data-console="settings/keys"]')).toBeVisible();
+});
+
+test("connected: steps 1 to 3 fold to their headings, Show brings one back, and the first prompt is the default action", async ({ page }) => {
+  await open(page, { "view:StartHereRealms:{}": FRESH_REALMS });
+  for (const n of [1, 2, 3]) {
+    await expect(page.locator(`#step${n} h2`)).toBeVisible();
+    await expect(page.locator(`#step${n} h2`)).toContainText("Done");
+    await expect(page.locator(`#step${n} .why`)).toBeHidden();
+  }
+  await expect(page.locator("#step4 .why")).toBeVisible();
+  await expect(page.locator(".primary")).toHaveCount(1);
+  await expect(page.locator("#prompts .prompt").first().locator(".copy")).toHaveClass(/primary/);
+  const show = page.locator("#step3 .unfold");
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+  await show.click();
+  await expect(page.locator("#step3 .why")).toBeVisible();
+  await expect(show).toHaveText("Hide");
+  await expect(show).toHaveAttribute("aria-expanded", "true");
+  await show.click();
+  await expect(page.locator("#step3 .why")).toBeHidden();
+});
+
+test("everything done: every step folded and no default action left", async ({ page }) => {
+  await open(page, { "view:StartHereRealms:{}": FRESH_REALMS, "view:StartHereBuilt:{}": envelope("StartHereBuilt", [{ kind: "view", name: "MyOverdue", description: "Invoices past due. Mine." }]) });
+  await expect(page.locator("#step4 .why")).toBeHidden();
+  await expect(page.locator(".primary")).toHaveCount(0);
+  await expect(page.locator("#built")).toBeVisible();
+});
+
+test("a command keeps its lines whole and scrolls sideways, with Copy beside it", async ({ page }) => {
+  await page.setViewportSize({ width: 1024, height: 700 });
+  await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
+  const codex = page.locator('#step1 .cmd[data-os="mac"]').nth(1);
+  expect(await codex.locator(".code").evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre");
+  const block = await codex.boundingBox(); const copy = await codex.locator(".copy").boundingBox();
+  expect(copy.x + copy.width).toBeLessThanOrEqual(block.x + block.width);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
