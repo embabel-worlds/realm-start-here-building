@@ -133,7 +133,7 @@
   <div id="banners"></div>
 
   <section class="step" id="step1">
-    <h2><span class="n">Step 1</span> Get a coding agent <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false">Show</button></h2>
+    <h2><span class="n">Step 1</span> Get a coding agent <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false" aria-label="Show step 1, Get a coding agent">Show</button></h2>
     <p class="why">Claude Code and Codex both run on your own subscription, so a strong model costs this appliance nothing. Either one works; Claude Code is the one every example here was filmed with.</p>
     <div class="tabs" id="os-tabs">
       <button data-os="mac" type="button">macOS and Linux</button>
@@ -166,7 +166,7 @@
   </section>
 
   <section class="step" id="step2">
-    <h2><span class="n">Step 2</span> Point it at this world <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false">Show</button></h2>
+    <h2><span class="n">Step 2</span> Point it at this world <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false" aria-label="Show step 2, Point it at this world">Show</button></h2>
     <p class="why">One setting registers this world as an MCP server named <b>embabel</b>. The agent then sees your realms, views and documents as tools, and can build here. Nothing else on this machine is reachable through it.</p>
     <div class="tabs agent-tabs" id="agent-tabs">
       <button type="button" data-agent="claude">Claude Code</button>
@@ -215,13 +215,13 @@
   </section>
 
   <section class="step" id="step3">
-    <h2><span class="n">Step 3</span> Say hello <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false">Show</button></h2>
+    <h2><span class="n">Step 3</span> Say hello <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false" aria-label="Show step 3, Say hello">Show</button></h2>
     <p class="why">Open a terminal, run <b>claude</b> (or <b>codex</b>), and ask: <i>what realms are installed?</i> If it answers from your world, it is connected. If it tells you about Embabel in general, it is not.</p>
     <div id="doors" class="state">Reading the doors…</div>
   </section>
 
   <section class="step" id="step4">
-    <h2><span class="n">Step 4</span> Ask for something real <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false">Show</button></h2>
+    <h2><span class="n">Step 4</span> Ask for something real <span class="done-mark">✓ Done</span><button class="unfold" type="button" aria-expanded="false" aria-label="Show step 4, Ask for something real">Show</button></h2>
     <p class="why">Type any of these into your agent. They are written against what this world actually holds.</p>
     <div class="prompts" id="prompts"></div>
     <details id="realm-prompts-more" hidden>
@@ -370,6 +370,7 @@ ORDER BY name`,
   document.querySelectorAll('section.step .unfold').forEach((b) => b.addEventListener('click', () => {
     const open = b.closest('section.step').classList.toggle('open');
     b.textContent = open ? 'Hide' : 'Show'; b.setAttribute('aria-expanded', String(open));
+    b.setAttribute('aria-label', b.getAttribute('aria-label').replace(/^\w+/, b.textContent));
   }));
   /* Picking an agent from step 1 opens step 2 if it was folded, so the settings asked for are on screen. */
   function unfold(section) {

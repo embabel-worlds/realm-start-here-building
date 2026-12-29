@@ -195,6 +195,21 @@ test("nothing connected yet: steps open, the page watches the code door and noti
   expect(errors).toEqual([]);
 });
 
+test("a step folding elsewhere leaves the focus where the person is", async ({ page }) => {
+  await page.clock.install();
+  await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
+  const prompt = page.locator("#prompts .prompt").first().locator(".copy");
+  await prompt.focus();
+  await page.evaluate((connected) => {
+    const real = window.embabel.views.invoke;
+    window.embabel.views.invoke = async (id, args) => id === "StartHereDoors" ? connected : real(id, args);
+  }, envelope("StartHereDoors", rows("StartHereDoors")));
+  await page.clock.runFor(9000);
+  await expect(page.locator("#step1")).toHaveClass(/done/);
+  await expect(page.locator("#step1 .why")).toBeHidden();
+  await expect(prompt).toBeFocused();
+});
+
 test("empty cases are said, not blank", async ({ page }) => {
   await open(page, { "view:StartHereWaiting:{}": envelope("StartHereWaiting", []), "view:StartHereBuilt:{}": envelope("StartHereBuilt", []), "view:StartHereRealms:{}": FRESH_REALMS });
   await expect(page.locator("#waiting-none")).toContainText("nothing is waiting for a key");
@@ -296,9 +311,15 @@ test("connected: steps 1 to 3 fold to their headings, Show brings one back, and 
   await expect(page.locator("#prompts .prompt").first().locator(".copy")).toHaveClass(/primary/);
   const show = page.locator("#step3 .unfold");
   await expect(show).toHaveAttribute("aria-expanded", "false");
+  // Each Show says which step it opens, so four of them are not four buttons named alike.
+  await expect(page.getByRole("button", { name: "Show step 1, Get a coding agent", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show step 2, Point it at this world", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Show", exact: true })).toHaveCount(0);
+  await expect(show).toHaveAccessibleName("Show step 3, Say hello");
   await show.click();
   await expect(page.locator("#step3 .why")).toBeVisible();
   await expect(show).toHaveText("Hide");
+  await expect(show).toHaveAccessibleName("Hide step 3, Say hello");
   await expect(show).toHaveAttribute("aria-expanded", "true");
   await show.click();
   await expect(page.locator("#step3 .why")).toBeHidden();
@@ -311,6 +332,7 @@ test("connected: steps 1 to 3 fold to their headings, Show brings one back, and 
   expect(await show.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
   await page.keyboard.press("Space");
   await expect(show).toHaveAttribute("aria-expanded", "false");
+  await expect(show).toHaveAccessibleName("Show step 3, Say hello");
   await expect(page.locator("#step4 .done-mark")).toBeHidden();
 });
 
@@ -340,6 +362,7 @@ test("a command keeps its lines whole and scrolls sideways, with Copy beside it"
   // One that fits is not a stop on the way.
   await page.locator('#os-tabs button[data-os="win"]').click();
   const fits = page.locator('#step1 .cmd[data-os="win"]').first().locator(".code");
+  await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // the observer has seen it shown
   expect(await fits.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(fits).not.toHaveAttribute("tabindex", /./);
 });
