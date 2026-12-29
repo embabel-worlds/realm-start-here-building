@@ -51,6 +51,7 @@
   section.step.done h2 { margin:0; }
   section.step .unfold { display:none; margin-left:auto; font:inherit; font-size:13px; font-weight:400; color:var(--mid); background:none; border:none; border-radius:7px; padding:4px 8px; cursor:pointer; }
   section.step .unfold:hover { color:var(--text); background:var(--surface-2); }
+  button:focus-visible, a:focus-visible, summary:focus-visible, .cmd .code:focus-visible { outline:2px solid var(--cyan); outline-offset:2px; }
   section.step.done .unfold { display:inline-block; }
   section.step.done h2 .done-mark { display:inline; } .done-mark { display:none; color:var(--good); font-size:13px; font-weight:500; }
   section.step h2 { margin:0 0 4px; font-size:18px; font-weight:650; display:flex; align-items:center; gap:10px; }
@@ -339,7 +340,14 @@ ORDER BY name`,
     b.addEventListener('click', () => openInConsole('settings/agents'));
     container.appendChild(b);
   }
-  function command(el, html, plain) { el.innerHTML = `<span class="code">${html}</span>`; if (plain.includes('<your token>')) toSettings(el); else copyable(el, plain); }
+  /* A block that scrolls sideways takes the focus, so the arrow keys can scroll it; one that fits does not. */
+  const scrolls = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach(({ target: c }) => {
+    if (c.scrollWidth > c.clientWidth) { c.tabIndex = 0; c.setAttribute('aria-label', 'Code, scrolls sideways'); } else { c.removeAttribute('tabindex'); c.removeAttribute('aria-label'); }
+  })) : null;
+  function command(el, html, plain) {
+    el.innerHTML = `<span class="code">${html}</span>`; if (scrolls) scrolls.observe(el.firstChild);
+    if (plain.includes('<your token>')) toSettings(el); else copyable(el, plain);
+  }
   document.querySelectorAll('.cmd[data-os]').forEach((el) => { const t = el.textContent.trim(); command(el, esc(t), t); });
 
   /* A place in the console (Settings at a section, the Realm Store) opens BESIDE this page, never
@@ -429,8 +437,13 @@ ORDER BY name`,
       p.classList.toggle('done', done[i]); p.classList.toggle('now', i === current);
       p.querySelector('.tick').textContent = done[i] ? '✓' : String(i + 1);
     });
-    [1, 2, 3].forEach((n) => $(`#step${n}`).classList.toggle('done', connected));
-    $('#step4').classList.toggle('done', built);
+    // A step that folds while the focus is in it hands the focus to its Show, not to the page.
+    const fold = (s, d) => {
+      const f = document.activeElement; s.classList.toggle('done', d);
+      if (f && f !== s && s.contains(f) && !f.getClientRects().length) s.querySelector('.unfold').focus({ preventScroll: true });
+    };
+    [1, 2, 3].forEach((n) => fold($(`#step${n}`), connected));
+    fold($('#step4'), built);
     // The one default action: the next step's own button. Nothing is left once every step is done.
     document.querySelectorAll('.copy.primary').forEach((b) => b.classList.remove('primary'));
     const next = current === 0 ? $('#step1 .cmd:not([style*="none"]) .copy') : current === 3 ? $('#prompts .prompt .copy') : null;
@@ -463,7 +476,10 @@ ORDER BY name`,
     const t = String(s || '').replace(/\s+/g, ' ').trim();
     const m = t.match(/^(.+?[.!?])(\s|$)/);
     const one = m ? m[1] : t;
-    return one.length > 180 ? one.slice(0, 179).replace(/\s+\S*$/, '') + '…' : one; // cut at a word, and say so
+    if (one.length <= 180) return one;
+    // Cut at a word, and say so; a word that ends right at the cut stays, and one long word is cut where it is.
+    const cut = one.slice(0, 179); const word = /\s/.test(one[179]) ? cut.trimEnd() : cut.replace(/\s+\S*$/, '');
+    return (word.length >= 120 ? word : cut) + '…';
   }
   function promptCard(text, why) {
     const d = document.createElement('div'); d.className = 'prompt';

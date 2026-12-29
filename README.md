@@ -11,11 +11,16 @@ that reads the world and says what to do next, and it changes as the person does
    the person's own subscription, so a strong model costs the appliance nothing.
 2. **Point it at this world.** The registration command, built from the page's own origin, with
    the token left as a placeholder: the console's *Settings → Coding agents* fills it in. Codex's
-   config block and a Claude Desktop bridge are a disclosure away.
+   config block, the Copilot, Cursor and Claude Desktop settings and any other MCP client's are
+   tabs beside it, one showing at a time.
 3. **Say hello.** The page watches the code door and ticks the step the moment an agent completes
    a handshake there. The appliance notices; nobody tells it.
 4. **Ask for something real.** Prompts to copy, written against the realms this world actually
-   holds, and the realms that are installed but inert for want of a key.
+   holds, and, folded behind one line, the realms that are installed but inert for want of a key.
+
+A finished step folds to its heading, with *Show* to open it again, so the page leads with what is
+left. One button is the default, in the accent: the next step's own (the install command's Copy,
+then the first prompt's), and none once every step is done.
 
 When the person has built a realm, a view or an app of their own, the last step ticks and the page
 says so. Uninstalling this realm takes the page away; the `scope` realm it requires stays, because
@@ -72,8 +77,10 @@ On 2026-11-28, against a scratch appliance with 21 realms installed:
 - `tests/app.spec.mjs`: Playwright over the real page against captured envelopes: the connected
   world, the unconnected world noticing a handshake and then stopping its watch, the OS tabs, the
   registration command naming the page's origin and no token, both empty states, a built thing
-  ticking the last step, a failed view confined to its panel, a copy during a slow read, the
-  How-it-works page and the badge in the viewport.
+  ticking the last step, a failed view confined to its panel, a copy during a slow read (exact
+  text, line breaks included), finished steps folding with the focus kept, the one default action
+  following the next step, code blocks scrolling sideways and taking the keyboard when they do,
+  descriptions cut at a word, the How-it-works page and the badge in the viewport.
 
 Run both after any change:
 

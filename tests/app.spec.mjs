@@ -169,6 +169,10 @@ test("nothing connected yet: steps open, the page watches the code door and noti
   await expect(page.locator("#progress .p.now")).toHaveText(/Get a coding agent/);
   await expect(page.locator("#doors .pulse")).toHaveCount(1);
   const before = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
+  // The person is on the install command's Copy, the default action, when the agent connects.
+  const install = page.locator('#step1 .cmd[data-os="mac"]').first().locator(".copy");
+  await expect(install).toHaveClass(/primary/);
+  await install.focus();
   // The agent connects: the next read says so, and the watching stops.
   await page.evaluate((connected) => { window.embabel.__set = connected; }, envelope("StartHereDoors", rows("StartHereDoors")));
   await page.evaluate(() => {
@@ -178,6 +182,11 @@ test("nothing connected yet: steps open, the page watches the code door and noti
   await page.clock.runFor(9000);
   await expect(page.locator("#doors .chip.good")).toHaveCount(2);
   await expect(page.locator("#progress .p.done")).toHaveCount(3);
+  // Step 1 folds under the focus: the focus goes to its Show, and the one default action moves to the first prompt.
+  await expect(install).toBeHidden();
+  await expect(page.locator("#step1 .unfold")).toBeFocused();
+  await expect(page.locator(".primary")).toHaveCount(1);
+  await expect(page.locator("#prompts .prompt").first().locator(".copy")).toHaveClass(/primary/);
   const after = await page.evaluate(() => window.__calls.filter((c) => c.startsWith("view:StartHereDoors")).length);
   expect(after).toBeGreaterThan(before);
   await page.clock.runFor(30000);
@@ -226,6 +235,17 @@ test("copying a command works while a slow read is still in flight", async ({ pa
   await expect(install.locator(".copy")).toHaveText("Copied");
   const text = await page.evaluate(() => navigator.clipboard.readText());
   expect(text).toBe("curl -fsSL https://claude.ai/install.sh | bash");
+  // A multi-line block copies exactly what it shows: every line break and indent, nothing of its Copy.
+  await page.locator("#step2 .unfold").click();
+  await page.locator('#agent-tabs button[data-agent="vscode"]').click();
+  await page.locator("#cmd-vscode .copy").click();
+  const vscode = await page.evaluate(() => navigator.clipboard.readText());
+  expect(vscode).toBe(await page.locator("#cmd-vscode .code").textContent());
+  expect(vscode).toContain('{\n  "servers": {\n    "embabel": {\n      "type": "http",\n      "url": "https://app.test/mcp/code",');
+  expect(vscode).not.toContain("Copy");
+  // The placeholder command keeps its line continuation as shown.
+  await page.locator('#agent-tabs button[data-agent="claude"]').click();
+  expect(await page.locator("#cmd-claude .code").textContent()).toContain("https://app.test/mcp/code \\\n  --header \"Authorization: Bearer <your token>\"");
   await expect(page.locator("#prompts .prompt")).toHaveCount(4, { timeout: 5000 });
 });
 
@@ -268,7 +288,7 @@ test("connected: steps 1 to 3 fold to their headings, Show brings one back, and 
   await open(page, { "view:StartHereRealms:{}": FRESH_REALMS });
   for (const n of [1, 2, 3]) {
     await expect(page.locator(`#step${n} h2`)).toBeVisible();
-    await expect(page.locator(`#step${n} h2`)).toContainText("Done");
+    await expect(page.locator(`#step${n} .done-mark`)).toBeVisible();
     await expect(page.locator(`#step${n} .why`)).toBeHidden();
   }
   await expect(page.locator("#step4 .why")).toBeVisible();
@@ -282,10 +302,22 @@ test("connected: steps 1 to 3 fold to their headings, Show brings one back, and 
   await expect(show).toHaveAttribute("aria-expanded", "true");
   await show.click();
   await expect(page.locator("#step3 .why")).toBeHidden();
+  // By keyboard too: the button keeps the focus, with a ring, and says what it will do.
+  await show.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.locator("#step3 .why")).toBeVisible();
+  await expect(show).toBeFocused();
+  await expect(show).toHaveAttribute("aria-expanded", "true");
+  expect(await show.evaluate((el) => getComputedStyle(el).outlineStyle)).toBe("solid");
+  await page.keyboard.press("Space");
+  await expect(show).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#step4 .done-mark")).toBeHidden();
 });
 
 test("everything done: every step folded and no default action left", async ({ page }) => {
   await open(page, { "view:StartHereRealms:{}": FRESH_REALMS, "view:StartHereBuilt:{}": envelope("StartHereBuilt", [{ kind: "view", name: "MyOverdue", description: "Invoices past due. Mine." }]) });
+  await expect(page.locator("#prompts .prompt")).toHaveCount(4);
+  for (const n of [1, 2, 3, 4]) await expect(page.locator(`#step${n} .done-mark`)).toBeVisible();
   await expect(page.locator("#step4 .why")).toBeHidden();
   await expect(page.locator(".primary")).toHaveCount(0);
   await expect(page.locator("#built")).toBeVisible();
@@ -296,7 +328,31 @@ test("a command keeps its lines whole and scrolls sideways, with Copy beside it"
   await open(page, { "view:StartHereDoors:{}": UNCONNECTED, "view:StartHereRealms:{}": FRESH_REALMS });
   const codex = page.locator('#step1 .cmd[data-os="mac"]').nth(1);
   expect(await codex.locator(".code").evaluate((el) => getComputedStyle(el).whiteSpace)).toBe("pre");
+  // It really scrolls, and so it takes the keyboard: focused, the arrows scroll it.
+  expect(await codex.locator(".code").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
+  await expect(codex.locator(".code")).toHaveAttribute("tabindex", "0");
+  await codex.locator(".code").focus();
+  await page.keyboard.press("ArrowRight");
+  await expect.poll(() => codex.locator(".code").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
   const block = await codex.boundingBox(); const copy = await codex.locator(".copy").boundingBox();
   expect(copy.x + copy.width).toBeLessThanOrEqual(block.x + block.width);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  // One that fits is not a stop on the way.
+  await page.locator('#os-tabs button[data-os="win"]').click();
+  const fits = page.locator('#step1 .cmd[data-os="win"]').first().locator(".code");
+  expect(await fits.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await expect(fits).not.toHaveAttribute("tabindex", /./);
+});
+
+test("a long description is cut at a word, a word that ends at the cut stays, and one long word is cut where it is", async ({ page }) => {
+  const long = (description) => ({ ...rows("StartHereRealms").find((r) => r.installed && r.description && r.name !== "scope" && r.name !== "start-here-building"), name: "zz-long", userAuthored: false, installed: true, description });
+  const at = "word ".repeat(35) + "fits " + "tail ".repeat(20); // "fits" ends at character 179
+  const realms = [...rows("StartHereRealms").map((r) => ({ ...r, userAuthored: false })),
+    { ...long("Short and whole. Then more."), name: "zz-short" }, { ...long(at), name: "zz-at" }, { ...long("x".repeat(250)), name: "zz-one" }, { ...long("A " + "y".repeat(250)), name: "zz-early" }];
+  await open(page, { "view:StartHereRealms:{}": envelope("StartHereRealms", realms) });
+  const why = (name) => page.locator("#prompts-more .prompt", { hasText: `the ${name} realm` }).locator("small");
+  await expect(why("zz-short")).toHaveText("Short and whole.");
+  await expect(why("zz-at")).toHaveText("word ".repeat(35) + "fits…");
+  await expect(why("zz-one")).toHaveText("x".repeat(179) + "…");
+  await expect(why("zz-early")).toHaveText("A " + "y".repeat(177) + "…");
 });
