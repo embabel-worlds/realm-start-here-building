@@ -353,6 +353,9 @@ test("a command keeps its lines whole and scrolls sideways, with Copy beside it"
   // It really scrolls, and so it takes the keyboard: focused, the arrows scroll it.
   expect(await codex.locator(".code").evaluate((el) => el.scrollWidth > el.clientWidth)).toBe(true);
   await expect(codex.locator(".code")).toHaveAttribute("tabindex", "0");
+  // A name needs a role to hang on: a plain span cannot be named.
+  await expect(codex.locator(".code")).toHaveRole("group");
+  await expect(codex.locator(".code")).toHaveAccessibleName("Code, scrolls sideways");
   await codex.locator(".code").focus();
   await page.keyboard.press("ArrowRight");
   await expect.poll(() => codex.locator(".code").evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
@@ -365,6 +368,7 @@ test("a command keeps its lines whole and scrolls sideways, with Copy beside it"
   await page.evaluate(() => new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)))); // the observer has seen it shown
   expect(await fits.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
   await expect(fits).not.toHaveAttribute("tabindex", /./);
+  await expect(fits).not.toHaveAttribute("role", /./);
 });
 
 test("a long description is cut at a word, a word that ends at the cut stays, and one long word is cut where it is", async ({ page }) => {

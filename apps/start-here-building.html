@@ -342,7 +342,7 @@ ORDER BY name`,
   }
   /* A block that scrolls sideways takes the focus, so the arrow keys can scroll it; one that fits does not. */
   const scrolls = typeof ResizeObserver === 'function' ? new ResizeObserver((es) => es.forEach(({ target: c }) => {
-    if (c.scrollWidth > c.clientWidth) { c.tabIndex = 0; c.setAttribute('aria-label', 'Code, scrolls sideways'); } else { c.removeAttribute('tabindex'); c.removeAttribute('aria-label'); }
+    if (c.scrollWidth > c.clientWidth) { c.tabIndex = 0; c.setAttribute('role', 'group'); c.setAttribute('aria-label', 'Code, scrolls sideways'); } else { c.removeAttribute('tabindex'); c.removeAttribute('role'); c.removeAttribute('aria-label'); }
   })) : null;
   function command(el, html, plain) {
     el.innerHTML = `<span class="code">${html}</span>`; if (scrolls) scrolls.observe(el.firstChild);
